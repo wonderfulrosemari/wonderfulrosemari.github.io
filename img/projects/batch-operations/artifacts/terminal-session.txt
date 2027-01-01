@@ -1,0 +1,82 @@
+=== 01 ===
+% cd /tmp/bnk-op-lab.AYVMGg && pwd
+/tmp/bnk-op-lab.AYVMGg
+% python3 --version
+Python 3.14.6
+% python3 ops.py run 2026-12-28 examples/invalid_amount.csv
+2026-12-28T22:16:59+09:00 [FAILED] run 2026-12-28 4행: 금액은 양의 정수여야 합니다.
+
+=== 02 ===
+% python3 ops.py status 2026-12-28
+2026-12-28T22:16:59+09:00 [FAILED] run 2026-12-28 4행: 금액은 양의 정수여야 합니다.
+집계 파일 없음  data/results/2026-12-28.json
+백업 파일 없음  data/archive/2026-12-28.zip
+복원 파일 없음  data/restored/2026-12-28.json
+
+=== 03 ===
+% python3 ops.py run 2026-12-28 examples/transactions.csv
+2026-12-28T22:16:59+09:00 [OK] run 2026-12-28 4건, 50,000원 → data/results/2026-12-28.json
+% cat data/results/2026-12-28.json
+{
+  "business_date": "2026-12-28",
+  "transaction_count": 4,
+  "total_krw": 50000
+}
+% python3 ops.py status 2026-12-28
+2026-12-28T22:16:59+09:00 [FAILED] run 2026-12-28 4행: 금액은 양의 정수여야 합니다.
+2026-12-28T22:16:59+09:00 [OK] run 2026-12-28 4건, 50,000원 → data/results/2026-12-28.json
+집계 파일 있음  data/results/2026-12-28.json
+백업 파일 없음  data/archive/2026-12-28.zip
+복원 파일 없음  data/restored/2026-12-28.json
+
+=== 04 ===
+% python3 ops.py backup 2026-12-28
+2026-12-28T22:16:59+09:00 [OK] backup 2026-12-28 data/archive/2026-12-28.zip
+% mv data/results/2026-12-28.json before-restore.json
+% python3 ops.py status 2026-12-28
+2026-12-28T22:16:59+09:00 [FAILED] run 2026-12-28 4행: 금액은 양의 정수여야 합니다.
+2026-12-28T22:16:59+09:00 [OK] run 2026-12-28 4건, 50,000원 → data/results/2026-12-28.json
+2026-12-28T22:16:59+09:00 [OK] backup 2026-12-28 data/archive/2026-12-28.zip
+집계 파일 없음  data/results/2026-12-28.json
+백업 파일 있음  data/archive/2026-12-28.zip
+복원 파일 없음  data/restored/2026-12-28.json
+% python3 ops.py restore 2026-12-28
+2026-12-28T22:17:00+09:00 [OK] restore 2026-12-28 data/restored/2026-12-28.json
+% cmp before-restore.json data/restored/2026-12-28.json && echo "MATCH: 복원본이 원본과 일치"
+MATCH: 복원본이 원본과 일치
+% mv before-restore.json data/results/2026-12-28.json
+
+=== 05 ===
+% python3 monitor.py 2026-12-28 overload
+Measuring BASELINE (4s)...
+Measuring OVERLOAD (4s)...
+Measuring RECOVERY (4s)...
+
+Golden signals                    BASELINE        OVERLOAD        RECOVERY
+Traffic (req/s)                        5.0            28.0             5.0
+Saturation                             31%        98% WARN             31%
+Latency OK p95/p99              127/127 ms      227/227 ms      127/127 ms
+Latency fail p95/p99                     -      373/379 ms               -
+Errors                           0/20 (0%)   106/112 (95%)       0/20 (0%)
+  HTTP 503                               0              43               0
+  Other HTTP/connection                  0               0               0
+  Wrong content (200)                    0               0               0
+  Over 250 ms (200)                      0              63               0
+
+=== 06 ===
+% python3 monitor.py 2026-12-28 errors
+Measuring BASELINE (4s)...
+Measuring WRONG BODY (4s)...
+Measuring SLOW RESPONSE (4s)...
+Measuring RECOVERY (4s)...
+
+Golden signals                    BASELINE      WRONG BODY   SLOW RESPONSE        RECOVERY
+Traffic (req/s)                        5.0             5.0             5.0             5.0
+Saturation                             31%             31%        83% WARN             31%
+Latency OK p95/p99              126/127 ms               -               -      127/127 ms
+Latency fail p95/p99                     -      127/127 ms      347/347 ms               -
+Errors                           0/20 (0%)    20/20 (100%)    20/20 (100%)       0/20 (0%)
+  HTTP 503                               0               0               0               0
+  Other HTTP/connection                  0               0               0               0
+  Wrong content (200)                    0              20               0               0
+  Over 250 ms (200)                      0               0              20               0
